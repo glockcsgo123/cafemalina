@@ -3,23 +3,20 @@
 import { useState } from "react";
 import { Plus, Minus } from "lucide-react";
 import { MenuItem } from "@/lib/data/menu";
-import { useCartStore } from "@/lib/store/cart";
+import { makeCartItem, useCartStore } from "@/lib/store/cart";
 
 interface Props {
   item: MenuItem;
+  onOpenModal?: (item: MenuItem, initialVariantIndex?: number) => void;
 }
 
-export function MenuListItem({ item }: Props) {
+export function MenuListItem({ item, onOpenModal }: Props) {
   const hasVariants = item.variants && item.variants.length > 1;
   const [selectedVariant, setSelectedVariant] = useState(0);
 
-  const currentPrice = hasVariants
-    ? item.variants![selectedVariant].price
-    : item.price;
-
-  const cartId = hasVariants
-    ? `${item.id}__${item.variants![selectedVariant].label}`
-    : item.id;
+  const cartItem = makeCartItem(item, hasVariants ? item.variants?.[selectedVariant] : undefined);
+  const currentPrice = cartItem.price;
+  const cartId = cartItem.id;
 
   const addItem = useCartStore((s) => s.addItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
@@ -28,14 +25,11 @@ export function MenuListItem({ item }: Props) {
   );
 
   function handleAdd() {
-    addItem({
-      id: cartId,
-      name: hasVariants
-        ? `${item.name} (${item.variants![selectedVariant].label})`
-        : item.name,
-      price: currentPrice,
-      image: item.image,
-    });
+    if (item.addOns?.length) {
+      onOpenModal?.(item, selectedVariant);
+      return;
+    }
+    addItem(cartItem);
   }
 
   return (
@@ -43,13 +37,13 @@ export function MenuListItem({ item }: Props) {
       {/* Название, состав, вес */}
       <div className="flex-1 min-w-0">
         <p className="font-medium text-sm leading-tight">{item.name}</p>
-        {item.description && (
+        {(item.description || item.ingredients?.length) && (
           <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-            {item.description}
+            {item.description || item.ingredients?.join(", ")}
           </p>
         )}
-        {item.weight && (
-          <p className="text-xs text-muted-foreground">{item.weight}</p>
+        {(item.weight || item.quantity) && (
+          <p className="text-xs text-muted-foreground">{item.weight || item.quantity}</p>
         )}
         {hasVariants && (
           <div className="flex gap-1.5 mt-1.5 flex-wrap">
@@ -64,7 +58,7 @@ export function MenuListItem({ item }: Props) {
                     : "border-gray-200 text-gray-500"
                 }`}
               >
-                {v.label}
+                {v.label} · {v.price} ₽
               </button>
             ))}
           </div>
@@ -76,13 +70,13 @@ export function MenuListItem({ item }: Props) {
         <span className="font-bold text-sm whitespace-nowrap">
           {currentPrice} ₽
         </span>
-        {qty === 0 ? (
+        {qty === 0 || item.addOns?.length ? (
           <button
             type="button"
             onClick={handleAdd}
             className="w-8 h-8 rounded-full bg-[#BE1E5A] text-white flex items-center justify-center active:scale-95 transition-transform flex-shrink-0"
           >
-            <Plus className="h-4 w-4" />
+            {item.addOns?.length ? <span className="text-[10px]">Выбрать</span> : <Plus className="h-4 w-4" />}
           </button>
         ) : (
           <div className="flex items-center gap-1">

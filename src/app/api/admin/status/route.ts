@@ -3,7 +3,8 @@ import { readOrders } from "@/lib/data/db";
 
 export async function GET(req: NextRequest) {
   const token = req.cookies.get("admin_token")?.value;
-  if (!token) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const expected = process.env.ADMIN_PASSWORD;
+  if (!expected || token !== expected) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const vkToken = process.env.VK_BOT_TOKEN;
   const vkPeerId = process.env.VK_CHAT_PEER_ID;

@@ -9,6 +9,7 @@ import { Reveal } from "@/components/ui/reveal";
 
 export function RecommendedSection() {
   const [modalItem, setModalItem] = useState<MenuItem | null>(null);
+  const [modalVariantIndex, setModalVariantIndex] = useState(0);
   const recommendedItems = menuItems.filter((item) => item.recommended);
 
   if (recommendedItems.length === 0) return null;
@@ -43,7 +44,7 @@ export function RecommendedSection() {
                   </div>
                   <PopularCard
                     item={item}
-                    onOpenModal={() => setModalItem(item)}
+                    onOpenModal={(index = 0) => { setModalVariantIndex(index); setModalItem(item); }}
                   />
                 </div>
               </Reveal>
@@ -52,7 +53,7 @@ export function RecommendedSection() {
         </div>
       </section>
 
-      <MenuItemModal item={modalItem} onClose={() => setModalItem(null)} />
+      <MenuItemModal item={modalItem} initialVariantIndex={modalVariantIndex} onClose={() => setModalItem(null)} />
     </>
   );
 }

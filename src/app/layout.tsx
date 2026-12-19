@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
 import "./globals.css";
-import { Header } from "@/components/layout/header";
-import { Footer } from "@/components/layout/footer";
-import { CallButton } from "@/components/CallButton";
-import { CookieBanner } from "@/components/CookieBanner";
-import { MobileNav } from "@/components/layout/MobileNav";
 import { siteConfig } from "@/lib/data/site";
+import { SiteChrome } from "@/components/layout/SiteChrome";
 
 const inter = Inter({
   variable: "--font-sans",
@@ -31,12 +27,9 @@ export default function RootLayout({
   return (
     <html lang="ru" className={`${inter.variable} ${manrope.variable} h-full`}>
       <body className="min-h-full flex flex-col">
-        <Header />
-        <main className="flex-1 pb-16 md:pb-0">{children}</main>
-        <Footer />
-        <CallButton />
-        <CookieBanner />
-        <MobileNav />
+        <SiteChrome>
+          <main className="flex-1 pb-16 md:pb-0">{children}</main>
+        </SiteChrome>
       </body>
     </html>
   );

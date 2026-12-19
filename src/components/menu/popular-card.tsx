@@ -3,13 +3,13 @@
 import { Plus, Check } from "lucide-react";
 import { useState } from "react";
 import { MenuItem } from "@/lib/data/menu";
-import { useCartStore } from "@/lib/store/cart";
+import { makeCartItem, useCartStore } from "@/lib/store/cart";
 import { formatPrice } from "@/lib/utils";
 
 interface PopularCardProps {
   item: MenuItem;
   featured?: boolean;
-  onOpenModal?: () => void;
+  onOpenModal?: (initialVariantIndex?: number) => void;
 }
 
 export function PopularCard({ item, featured = false, onOpenModal }: PopularCardProps) {
@@ -19,25 +19,16 @@ export function PopularCard({ item, featured = false, onOpenModal }: PopularCard
   const hasVariants = item.variants && item.variants.length > 1;
   const [selectedVariant, setSelectedVariant] = useState(0);
 
-  const currentPrice = hasVariants
-    ? item.variants![selectedVariant].price
-    : item.price;
-
-  const cartId = hasVariants
-    ? `${item.id}__${item.variants![selectedVariant].label}`
-    : item.id;
+  const selectedMenuVariant = hasVariants ? item.variants![selectedVariant] : undefined;
+  const currentPrice = selectedMenuVariant?.price ?? item.price;
+  const cartItem = makeCartItem(item, selectedMenuVariant);
 
   const handleAdd = () => {
-    const cartName = hasVariants
-      ? `${item.name} (${item.variants![selectedVariant].label})`
-      : item.name;
-
-    addItem({
-      id: cartId,
-      name: cartName,
-      price: currentPrice,
-      image: item.image,
-    });
+    if (item.addOns?.length) {
+      onOpenModal?.(selectedVariant);
+      return;
+    }
+    addItem(cartItem);
     setAdded(true);
     setTimeout(() => setAdded(false), 1200);
   };
@@ -51,7 +42,7 @@ export function PopularCard({ item, featured = false, onOpenModal }: PopularCard
       {/* Image area */}
       <button
         type="button"
-        onClick={onOpenModal}
+        onClick={() => onOpenModal?.(selectedVariant)}
         className={`relative overflow-hidden bg-warm-200 w-full focus:outline-none ${
           featured ? "aspect-[4/3] sm:aspect-square" : "aspect-[4/3]"
         }`}
@@ -100,7 +91,7 @@ export function PopularCard({ item, featured = false, onOpenModal }: PopularCard
                     : "bg-secondary text-muted-foreground hover:bg-secondary/80"
                 }`}
               >
-                {v.label}
+                {v.label} · {formatPrice(v.price)}
               </button>
             ))}
           </div>

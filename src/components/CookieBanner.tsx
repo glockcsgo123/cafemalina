@@ -7,9 +7,9 @@ export function CookieBanner() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    if (!localStorage.getItem("cookie_accepted")) {
-      setVisible(true);
-    }
+    if (localStorage.getItem("cookie_accepted")) return;
+    const timer = window.setTimeout(() => setVisible(true), 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const accept = () => {

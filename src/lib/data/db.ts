@@ -64,7 +64,8 @@ export function readMenu() {
 }
 
 export function writeMenu(data: unknown) {
-  tryWrite(MENU_FILE, data);
+  ensureDir();
+  fs.writeFileSync(MENU_FILE, JSON.stringify(data, null, 2));
 }
 
 export function readOrders(): Record<string, unknown>[] {

@@ -4,11 +4,11 @@ import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import Image from "next/image";
 import { MenuItem } from "@/lib/data/menu";
-import { useCartStore } from "@/lib/store/cart";
+import { makeCartItem, useCartStore } from "@/lib/store/cart";
 
 interface MenuCardProps {
   item: MenuItem;
-  onOpenModal?: (item: MenuItem) => void;
+  onOpenModal?: (item: MenuItem, initialVariantIndex?: number) => void;
 }
 
 export function MenuCard({ item, onOpenModal }: MenuCardProps) {
@@ -18,27 +18,21 @@ export function MenuCard({ item, onOpenModal }: MenuCardProps) {
   const hasVariants = item.variants && item.variants.length > 1;
   const [selectedVariant, setSelectedVariant] = useState(0);
 
-  const currentPrice = hasVariants
-    ? item.variants![selectedVariant].price
-    : item.price;
-
-  const cartId = hasVariants
-    ? `${item.id}__${item.variants![selectedVariant].label}`
-    : item.id;
+  const variant = hasVariants ? item.variants?.[selectedVariant] : undefined;
+  const cartItem = makeCartItem(item, variant);
+  const currentPrice = cartItem.price;
+  const cartId = cartItem.id;
 
   const quantity = useCartStore(
     (s) => s.items.find((i) => i.id === cartId)?.quantity || 0
   );
 
   const handleAdd = () => {
-    addItem({
-      id: cartId,
-      name: hasVariants
-        ? `${item.name} (${item.variants![selectedVariant].label})`
-        : item.name,
-      price: currentPrice,
-      image: item.image,
-    });
+    if (item.addOns?.length) {
+      onOpenModal?.(item, selectedVariant);
+      return;
+    }
+    addItem(cartItem);
   };
 
   return (
@@ -46,7 +40,7 @@ export function MenuCard({ item, onOpenModal }: MenuCardProps) {
       {/* Фото */}
       <button
         type="button"
-        onClick={() => onOpenModal?.(item)}
+        onClick={() => onOpenModal?.(item, selectedVariant)}
         className="relative aspect-[4/3] w-full overflow-hidden bg-warm-200 focus:outline-none shrink-0"
       >
         <Image
@@ -59,7 +53,7 @@ export function MenuCard({ item, onOpenModal }: MenuCardProps) {
         {/* Бейдж веса */}
         {item.weight && (
           <span className="absolute bottom-2 left-2 bg-black/60 backdrop-blur-sm text-white text-[10px] font-medium px-2 py-0.5 rounded-md">
-            {item.weight}
+              {item.weight || item.quantity}
           </span>
         )}
         {/* Бейдж цены */}
@@ -72,7 +66,7 @@ export function MenuCard({ item, onOpenModal }: MenuCardProps) {
       <div className="flex flex-col flex-1 p-3 gap-2">
         <button
           type="button"
-          onClick={() => onOpenModal?.(item)}
+        onClick={() => onOpenModal?.(item, selectedVariant)}
           className="text-left focus:outline-none"
         >
           <p className="font-semibold text-sm leading-tight line-clamp-2 hover:text-malina-500 transition-colors">
@@ -80,9 +74,9 @@ export function MenuCard({ item, onOpenModal }: MenuCardProps) {
           </p>
         </button>
 
-        {item.description && (
+        {(item.description || item.ingredients?.length) && (
           <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-            {item.description}
+            {item.description || item.ingredients?.join(", ")}
           </p>
         )}
 
@@ -100,7 +94,7 @@ export function MenuCard({ item, onOpenModal }: MenuCardProps) {
                     : "border-border text-muted-foreground hover:border-[#BE1E5A]/40"
                 }`}
               >
-                {v.label}
+                {v.label} · {v.price} ₽
               </button>
             ))}
           </div>
@@ -112,14 +106,14 @@ export function MenuCard({ item, onOpenModal }: MenuCardProps) {
             {currentPrice} ₽
           </span>
 
-          {quantity === 0 ? (
+          {quantity === 0 || item.addOns?.length ? (
             <button
               type="button"
               onClick={handleAdd}
               className="flex items-center gap-1 bg-[#BE1E5A] text-white text-xs font-semibold px-3 py-2 rounded-xl whitespace-nowrap flex-shrink-0 active:scale-95 transition-transform"
             >
               <Plus className="w-3.5 h-3.5" />
-              В корзину
+              {item.addOns?.length ? "Выбрать" : "В корзину"}
             </button>
           ) : (
             <div className="flex items-center gap-0.5 bg-secondary rounded-xl p-1 flex-shrink-0">

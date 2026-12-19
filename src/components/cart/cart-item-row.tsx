@@ -9,7 +9,7 @@ interface CartItemRowProps {
 }
 
 export function CartItemRow({ item }: CartItemRowProps) {
-  const { updateQuantity, removeItem } = useCartStore();
+  const updateQuantity = useCartStore((s) => s.updateQuantity);
 
   return (
     <div className="flex items-center gap-3 md:gap-4 bg-card border border-border rounded-2xl p-3 md:p-4">
@@ -28,9 +28,15 @@ export function CartItemRow({ item }: CartItemRowProps) {
 
       {/* Info */}
       <div className="flex-1 min-w-0">
-        <h3 className="font-semibold text-sm md:text-base leading-tight truncate">
+        <h3 className="font-semibold text-sm md:text-base leading-tight break-words">
           {item.name}
         </h3>
+        {item.weight && <p className="text-xs text-muted-foreground mt-1">{item.weight}</p>}
+        {!!item.addOns?.length && (
+          <p className="text-xs text-muted-foreground mt-1 break-words">
+            Добавки: {item.addOns.map((extra) => extra.label).join(", ")}
+          </p>
+        )}
         <p className="text-sm font-bold mt-1">
           {formatPrice(item.price * item.quantity)}
         </p>

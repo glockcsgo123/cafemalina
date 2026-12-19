@@ -24,11 +24,31 @@ const isListCategory = (categoryId: string) =>
   LIST_CATEGORIES.includes(categoryId);
 
 export default function MenuPage() {
+  const [catalogItems, setCatalogItems] = useState(menuItems);
   const [activeFilter, setActiveFilter] = useState("all");
   const [scrollHighlight, setScrollHighlight] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [modalItem, setModalItem] = useState<MenuItem | null>(null);
+  const [modalVariantIndex, setModalVariantIndex] = useState(0);
+  const openItemModal = useCallback((item: MenuItem, variantIndex = 0) => {
+    setModalVariantIndex(variantIndex);
+    setModalItem(item);
+  }, []);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/menu")
+      .then((response) => {
+        if (!response.ok) throw new Error("Не удалось загрузить меню");
+        return response.json();
+      })
+      .then((data: unknown) => {
+        if (active && Array.isArray(data)) setCatalogItems(data as MenuItem[]);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const totalItems = useCartStore(selectTotalItems);
   const totalPrice = useCartStore(selectTotalPrice);
@@ -37,11 +57,12 @@ export default function MenuPage() {
   const isAllMode = activeFilter === "all";
 
   const searchResults = isSearching
-    ? menuItems.filter(
+    ? catalogItems.filter(
         (item) =>
           item.category !== "popular" &&
           (item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            item.description.toLowerCase().includes(searchQuery.toLowerCase()))
+            item.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            item.ingredients?.some((ingredient) => ingredient.toLowerCase().includes(searchQuery.toLowerCase())))
       )
     : [];
 
@@ -49,11 +70,11 @@ export default function MenuPage() {
     .filter((c) => c.id !== "popular")
     .map((cat) => ({
       ...cat,
-      items: menuItems.filter((item) => item.category === cat.id),
+      items: catalogItems.filter((item) => item.category === cat.id),
     }))
     .filter((group) => group.items.length > 0);
 
-  const filteredItems = menuItems.filter(
+  const filteredItems = catalogItems.filter(
     (item) => item.category === activeFilter
   );
 
@@ -156,7 +177,7 @@ export default function MenuPage() {
                     {searchResults
                       .filter((i) => !isListCategory(i.category))
                       .map((item) => (
-                        <MenuCard key={item.id} item={item} onOpenModal={setModalItem} />
+                        <MenuCard key={item.id} item={item} onOpenModal={openItemModal} />
                       ))}
                   </div>
                 )}
@@ -165,8 +186,8 @@ export default function MenuPage() {
                   <div className="bg-white rounded-2xl border border-gray-100 px-4">
                     {searchResults
                       .filter((i) => isListCategory(i.category))
-                      .map((item) => (
-                        <MenuListItem key={item.id} item={item} />
+                        .map((item) => (
+                        <MenuListItem key={item.id} item={item} onOpenModal={openItemModal} />
                       ))}
                   </div>
                 )}
@@ -199,13 +220,13 @@ export default function MenuPage() {
                 {isListCategory(group.id) ? (
                   <div className="bg-white rounded-2xl border border-gray-100 px-4">
                     {group.items.map((item) => (
-                      <MenuListItem key={item.id} item={item} />
+                      <MenuListItem key={item.id} item={item} onOpenModal={openItemModal} />
                     ))}
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                     {group.items.map((item) => (
-                      <MenuCard key={item.id} item={item} onOpenModal={setModalItem} />
+                      <MenuCard key={item.id} item={item} onOpenModal={openItemModal} />
                     ))}
                   </div>
                 )}
@@ -217,13 +238,13 @@ export default function MenuPage() {
           isListCategory(activeFilter) ? (
             <div className="bg-white rounded-2xl border border-gray-100 px-4">
               {filteredItems.map((item) => (
-                <MenuListItem key={item.id} item={item} />
+                <MenuListItem key={item.id} item={item} onOpenModal={openItemModal} />
               ))}
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
               {filteredItems.map((item) => (
-                <MenuCard key={item.id} item={item} onOpenModal={setModalItem} />
+                <MenuCard key={item.id} item={item} onOpenModal={openItemModal} />
               ))}
             </div>
           )
@@ -249,7 +270,7 @@ export default function MenuPage() {
         </div>
       )}
 
-      <MenuItemModal item={modalItem} onClose={() => setModalItem(null)} />
+      <MenuItemModal item={modalItem} initialVariantIndex={modalVariantIndex} onClose={() => setModalItem(null)} />
     </>
   );
 }

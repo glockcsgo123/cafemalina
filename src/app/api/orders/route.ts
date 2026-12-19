@@ -3,7 +3,8 @@ import { readOrders, writeOrders } from "@/lib/data/db";
 import { formatPrice } from "@/lib/utils";
 
 function isAdmin(req: NextRequest): boolean {
-  return !!req.cookies.get("admin_token")?.value;
+  const expected = process.env.ADMIN_PASSWORD;
+  return !!expected && req.cookies.get("admin_token")?.value === expected;
 }
 
 // ---------- VK уведомление ----------
@@ -16,9 +17,9 @@ async function sendVkNotification(order: Record<string, unknown>): Promise<strin
     return "VK_NOT_CONFIGURED";
   }
 
-  const items = (order.items as { name: string; price: number; quantity: number }[]) ?? [];
+  const items = (order.items as { name: string; price: number; quantity: number; addOns?: { label: string }[] }[]) ?? [];
   const itemLines = items
-    .map((i) => `  ${i.name} ×${i.quantity} — ${formatPrice(i.price * i.quantity)}`)
+    .map((i) => `  ${i.name}${i.addOns?.length ? ` (+ ${i.addOns.map((extra) => extra.label).join(", ")})` : ""} ×${i.quantity} — ${formatPrice(i.price * i.quantity)}`)
     .join("\n");
 
   const paymentLabels: Record<string, string> = {

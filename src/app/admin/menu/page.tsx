@@ -2,21 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Plus, Pencil, Trash2, Search, X, Upload, Star, Flame } from "lucide-react";
-import { categories } from "@/lib/data/menu";
+import { categories, MenuItem } from "@/lib/data/menu";
 import { formatPrice } from "@/lib/utils";
-
-interface MenuItem {
-  id: string;
-  name: string;
-  description: string;
-  price: number;
-  weight?: string;
-  image: string;
-  category: string;
-  variants?: { label: string; price: number }[];
-  recommended?: boolean;
-  isHit?: boolean;
-}
 
 const EMPTY: Omit<MenuItem, "id"> = {
   name: "",
@@ -25,6 +12,11 @@ const EMPTY: Omit<MenuItem, "id"> = {
   weight: "",
   image: "",
   category: "pizza",
+  variants: [],
+  quantity: "",
+  ingredients: [],
+  options: [],
+  addOns: [],
   recommended: false,
   isHit: false,
 };
@@ -38,6 +30,7 @@ export default function AdminMenuPage() {
   const [form, setForm] = useState<Omit<MenuItem, "id">>(EMPTY);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -55,19 +48,21 @@ export default function AdminMenuPage() {
     const matchSearch =
       !search ||
       item.name.toLowerCase().includes(search.toLowerCase()) ||
-      item.description.toLowerCase().includes(search.toLowerCase());
+      item.description?.toLowerCase().includes(search.toLowerCase());
     return matchCat && matchSearch;
   });
 
   const openNew = () => {
     setIsNew(true);
     setForm(EMPTY);
+    setSaveError("");
     setModalItem({} as MenuItem);
   };
 
   const openEdit = (item: MenuItem) => {
     setIsNew(false);
-    setForm({ ...item });
+    setForm({ ...EMPTY, ...item, variants: item.variants ?? [], ingredients: item.ingredients ?? [], options: item.options ?? [], addOns: item.addOns ?? [] });
+    setSaveError("");
     setModalItem(item);
   };
 
@@ -79,35 +74,55 @@ export default function AdminMenuPage() {
     setUploading(true);
     const fd = new FormData();
     fd.append("file", file);
-    const res = await fetch("/api/upload", { method: "POST", body: fd });
-    const data = await res.json();
-    if (data.url) setForm((prev) => ({ ...prev, image: data.url }));
-    setUploading(false);
+    try {
+      const res = await fetch("/api/upload", { method: "POST", body: fd, credentials: "same-origin" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Не удалось загрузить фото");
+      if (data.url) setForm((prev) => ({ ...prev, image: data.url }));
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Не удалось загрузить фото");
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleSave = async () => {
     setSaving(true);
-    if (isNew) {
-      const res = await fetch("/api/menu", {
-        method: "POST",
+    setSaveError("");
+    try {
+      const res = await fetch(isNew ? "/api/menu" : `/api/menu/${modalItem!.id}`, {
+        method: isNew ? "POST" : "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify({
+          ...form,
+          name: form.name.trim(),
+          description: (form.description ?? "").trim(),
+          price: Number(form.price),
+          variants: (form.variants ?? []).filter((variant) => variant.label.trim()).map((variant) => ({ ...variant, label: variant.label.trim(), price: Number(variant.price) })),
+          ingredients: (form.ingredients ?? []).map((value) => value.trim()).filter(Boolean),
+          options: (form.options ?? []).map((value) => value.trim()).filter(Boolean),
+          addOns: (form.addOns ?? []).filter((extra) => extra.label.trim()).map((extra) => ({ ...extra, label: extra.label.trim(), price: Number(extra.price) })),
+        }),
         credentials: "same-origin",
       });
-      const newItem = await res.json();
-      setItems((prev) => [...prev, newItem]);
-    } else {
-      const res = await fetch(`/api/menu/${modalItem!.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-        credentials: "same-origin",
-      });
-      const updated = await res.json();
-      setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+      const saved = await res.json();
+      if (!res.ok) throw new Error(saved.error || `Ошибка сохранения (${res.status})`);
+      if (isNew) setItems((prev) => [...prev, saved]);
+      else setItems((prev) => prev.map((i) => (i.id === saved.id ? saved : i)));
+      closeModal();
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Не удалось сохранить блюдо");
+    } finally {
+      setSaving(false);
     }
-    setSaving(false);
-    closeModal();
+  };
+
+  const updateVariant = (index: number, patch: Partial<NonNullable<MenuItem["variants"]>[number]>) => {
+    setForm((prev) => ({ ...prev, variants: (prev.variants ?? []).map((variant, i) => i === index ? { ...variant, ...patch } : variant) }));
+  };
+
+  const updateAddOn = (index: number, patch: Partial<NonNullable<MenuItem["addOns"]>[number]>) => {
+    setForm((prev) => ({ ...prev, addOns: (prev.addOns ?? []).map((extra, i) => i === index ? { ...extra, ...patch } : extra) }));
   };
 
   const handleDelete = async (id: string) => {
@@ -142,7 +157,7 @@ export default function AdminMenuPage() {
   };
 
   return (
-    <div className="p-6 md:p-8">
+    <div className="p-4 md:p-8">
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -285,7 +300,7 @@ export default function AdminMenuPage() {
           <div className="fixed inset-0 z-50 bg-black/40" onClick={closeModal} />
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div
-              className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+              className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between p-5 border-b border-border">
@@ -297,7 +312,7 @@ export default function AdminMenuPage() {
                 </button>
               </div>
 
-              <div className="p-5 space-y-4">
+              <div className="p-4 sm:p-5 space-y-4">
                 {/* Photo */}
                 <div>
                   <label className="block text-sm font-medium mb-2">Фото</label>
@@ -340,7 +355,7 @@ export default function AdminMenuPage() {
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Состав/описание</label>
                   <textarea
-                    value={form.description}
+                    value={form.description ?? ""}
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     rows={3}
                     className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none resize-none"
@@ -369,6 +384,11 @@ export default function AdminMenuPage() {
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-sm font-medium mb-1.5">Количество (если указано отдельно)</label>
+                  <input value={form.quantity ?? ""} onChange={(e) => setForm({ ...form, quantity: e.target.value })} placeholder="например, 8 шт" className="w-full px-4 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none" />
+                </div>
+
                 {/* Category */}
                 <div>
                   <label className="block text-sm font-medium mb-1.5">Категория *</label>
@@ -386,6 +406,45 @@ export default function AdminMenuPage() {
                       ))}
                   </select>
                 </div>
+
+                <section className="border-t border-border pt-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div><h3 className="text-sm font-bold">Размеры и варианты</h3><p className="text-xs text-muted-foreground">Каждый вариант хранит свою цену.</p></div>
+                    <button type="button" onClick={() => setForm((prev) => ({ ...prev, variants: [...(prev.variants ?? []), { label: "", price: prev.price }] }))} className="text-xs font-semibold text-malina-600">+ Добавить</button>
+                  </div>
+                  {(form.variants ?? []).map((variant, index) => (
+                    <div key={`${index}-${variant.label}`} className="grid grid-cols-[1fr_100px_auto] gap-2 items-center">
+                      <input aria-label="Название варианта" value={variant.label} onChange={(e) => updateVariant(index, { label: e.target.value })} placeholder="32 см" className="min-w-0 px-3 py-2 rounded-lg border border-border bg-background text-sm" />
+                      <input aria-label="Цена варианта" type="number" min="0" value={variant.price} onChange={(e) => updateVariant(index, { price: Number(e.target.value) })} className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm" />
+                      <button type="button" aria-label="Удалить вариант" onClick={() => setForm((prev) => ({ ...prev, variants: (prev.variants ?? []).filter((_, i) => i !== index) }))} className="px-2 py-2 text-red-600">Удалить</button>
+                    </div>
+                  ))}
+                </section>
+
+                <section className="border-t border-border pt-4 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div><h3 className="text-sm font-bold">Платные добавки</h3><p className="text-xs text-muted-foreground">Покупатель сможет выбрать их в карточке блюда.</p></div>
+                    <button type="button" onClick={() => setForm((prev) => ({ ...prev, addOns: [...(prev.addOns ?? []), { id: `addon-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, label: "", price: 0 }] }))} className="text-xs font-semibold text-malina-600">+ Добавить</button>
+                  </div>
+                  {(form.addOns ?? []).map((extra, index) => (
+                    <div key={extra.id} className="grid grid-cols-[1fr_100px_auto] gap-2 items-center">
+                      <input aria-label="Название добавки" value={extra.label} onChange={(e) => updateAddOn(index, { label: e.target.value })} placeholder="Добавка" className="min-w-0 px-3 py-2 rounded-lg border border-border bg-background text-sm" />
+                      <input aria-label="Цена добавки" type="number" min="0" value={extra.price} onChange={(e) => updateAddOn(index, { price: Number(e.target.value) })} className="w-full px-3 py-2 rounded-lg border border-border bg-background text-sm" />
+                      <button type="button" aria-label="Удалить добавку" onClick={() => setForm((prev) => ({ ...prev, addOns: (prev.addOns ?? []).filter((_, i) => i !== index) }))} className="px-2 py-2 text-red-600">Удалить</button>
+                    </div>
+                  ))}
+                </section>
+
+                <section className="grid sm:grid-cols-2 gap-3 border-t border-border pt-4">
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5">Состав (по одному пункту в строке)</label>
+                    <textarea value={(form.ingredients ?? []).join("\n")} onChange={(e) => setForm({ ...form, ingredients: e.target.value.split("\n") })} rows={4} className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-1.5">Доп. параметры (по одному в строке)</label>
+                    <textarea value={(form.options ?? []).join("\n")} onChange={(e) => setForm({ ...form, options: e.target.value.split("\n") })} rows={4} className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm" />
+                  </div>
+                </section>
 
                 {/* Flags */}
                 <div className="flex gap-4">
@@ -410,7 +469,9 @@ export default function AdminMenuPage() {
                 </div>
               </div>
 
-              <div className="flex gap-3 p-5 border-t border-border">
+              <div className="p-4 sm:p-5 border-t border-border">
+                {saveError && <p role="alert" className="text-sm text-red-600 mb-3">{saveError}</p>}
+                <div className="flex flex-col-reverse sm:flex-row gap-3">
                 <button
                   onClick={closeModal}
                   className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-secondary transition-colors"
@@ -424,6 +485,7 @@ export default function AdminMenuPage() {
                 >
                   {saving ? "Сохраняем..." : "Сохранить"}
                 </button>
+                </div>
               </div>
             </div>
           </div>

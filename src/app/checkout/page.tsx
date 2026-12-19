@@ -113,6 +113,9 @@ export default function CheckoutPage() {
             name: i.name,
             price: i.price,
             quantity: i.quantity,
+            variantLabel: i.variantLabel,
+            addOns: i.addOns,
+            weight: i.weight,
           })),
           total: totalPrice,
         }),
@@ -372,8 +375,11 @@ export default function CheckoutPage() {
                 <div className="space-y-3 mb-4 max-h-48 overflow-y-auto">
                   {items.map((item) => (
                     <div key={item.id} className="flex items-center justify-between gap-2">
-                      <span className="text-sm truncate flex-1">
+                      <span className="text-sm min-w-0 break-words flex-1">
                         {item.name}
+                        {!!item.addOns?.length && (
+                          <span className="block text-xs text-muted-foreground">+ {item.addOns.map((extra) => extra.label).join(", ")}</span>
+                        )}
                         {item.quantity > 1 && (
                           <span className="text-muted-foreground"> x{item.quantity}</span>
                         )}

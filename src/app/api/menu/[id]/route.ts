@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { readMenu, writeMenu } from "@/lib/data/db";
 
 function isAdmin(req: NextRequest): boolean {
-  return !!req.cookies.get("admin_token")?.value;
+  const expected = process.env.ADMIN_PASSWORD;
+  return !!expected && req.cookies.get("admin_token")?.value === expected;
 }
 
 export async function PUT(

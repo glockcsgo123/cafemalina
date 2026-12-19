@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import type { MenuItem, MenuItemAddOn, MenuItemVariant } from "@/lib/data/menu";
 
 export interface CartItem {
   id: string;
@@ -7,6 +8,40 @@ export interface CartItem {
   price: number;
   image: string;
   quantity: number;
+  variantLabel?: string;
+  addOns?: MenuItemAddOn[];
+  description?: string;
+  weight?: string;
+}
+
+export function getMenuCartId(
+  item: MenuItem,
+  variant: MenuItemVariant | undefined,
+  addOns: MenuItemAddOn[] = []
+) {
+  if (!variant && addOns.length === 0) return item.id;
+  if (variant && addOns.length === 0) return `${item.id}__${variant.label}`;
+  const choices = JSON.stringify([variant?.label ?? "", addOns.map((extra) => extra.id).sort()]);
+  return `${item.id}__${encodeURIComponent(choices)}`;
+}
+
+export function makeCartItem(
+  item: MenuItem,
+  variant?: MenuItemVariant,
+  addOns: MenuItemAddOn[] = []
+): Omit<CartItem, "quantity"> {
+  const selectedAddOns = [...addOns].sort((a, b) => a.id.localeCompare(b.id));
+  const variantLabel = variant?.label;
+  return {
+    id: getMenuCartId(item, variant, selectedAddOns),
+    name: `${item.name}${variantLabel ? ` (${variantLabel})` : ""}`,
+    price: (variant?.price ?? item.price) + selectedAddOns.reduce((sum, extra) => sum + extra.price, 0),
+    image: item.image,
+    variantLabel,
+    addOns: selectedAddOns,
+    description: item.description,
+    weight: item.weight || item.quantity,
+  };
 }
 
 interface CartStore {

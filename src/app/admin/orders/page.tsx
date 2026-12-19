@@ -6,7 +6,7 @@ import { RefreshCw } from "lucide-react";
 
 type OrderStatus = "new" | "accepted" | "delivering" | "delivered";
 
-interface OrderItem { name: string; price: number; quantity: number; }
+interface OrderItem { name: string; price: number; quantity: number; addOns?: { label: string }[]; }
 interface Order {
   id: string;
   name: string;
@@ -67,7 +67,24 @@ export default function AdminOrdersPage() {
       .catch(() => {});
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/orders")
+      .then((r) => r.ok ? r.json() : [])
+      .then((data) => {
+        if (!active) return;
+        setOrders(Array.isArray(data) ? data : []);
+        setLoading(false);
+      })
+      .catch(() => { if (active) setLoading(false); });
+
+    fetch("/api/admin/status")
+      .then((r) => r.ok ? r.json() : null)
+      .then((d) => { if (active) setVkOk(d?.vk?.configured ?? false); })
+      .catch(() => {});
+
+    return () => { active = false; };
+  }, []);
 
   const setStatus = async (order: Order, status: OrderStatus) => {
     if (order.status === status) return;
@@ -178,6 +195,7 @@ export default function AdminOrdersPage() {
               {order.items.map((item, i) => (
                 <p key={i} className="text-sm">
                   {item.name}
+                  {!!item.addOns?.length && <span className="block text-xs text-muted-foreground">Добавки: {item.addOns.map((extra) => extra.label).join(", ")}</span>}
                   {item.quantity > 1 && <span className="text-muted-foreground"> ×{item.quantity}</span>}
                   <span className="text-muted-foreground float-right">{formatPrice(item.price * item.quantity)}</span>
                 </p>
